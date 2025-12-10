@@ -1,0 +1,29 @@
+{
+  "family": "recorder-bot-task",
+  "requiresCompatibilities": ["FARGATE"],
+  "networkMode": "awsvpc",
+  "cpu": "2048",
+  "memory": "4096",
+  "containerDefinitions": [
+    {
+      "name": "recorder-bot-container",
+      "image": "637423208465.dkr.ecr.us-east-1.amazonaws.com/recording-yoodle:latest",
+      "essential": true,
+      "linuxParameters": {
+        "sharedMemorySize": 2048
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "RecorderBotLogGroup",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "recorder-bot"
+        }
+      },
+      "environment": [
+        { "name": "RECORDING_SCREEN_WIDTH", "value": "1280" },
+        { "name": "RECORDING_SCREEN_HEIGHT", "value": "720" }
+      ]
+    }
+  ]
+}
