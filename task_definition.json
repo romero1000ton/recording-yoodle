@@ -1,6 +1,6 @@
 {
   "family": "recorder-bot-task",
-  "requiresCompatibilities": ["FARGATE"],
+  "requiresCompatibilities": ["EC2"],
   "networkMode": "awsvpc",
   "cpu": "2048",
   "memory": "4096",
