@@ -18,11 +18,17 @@ Parameters:
     Type: Number
     Default: 2
 
-  Subnet1: subnet-0ace92c9941c253d6
+  Subnet1:
+    Type: String
+    Default: subnet-0ace92c9941c253d6
 
-  Subnet2: subnet-0c6166a4e138342bf
+  Subnet2:
+    Type: String
+    Default: subnet-0c6166a4e138342bf
 
-  SecurityGroupId: sg-0098c4b70053ddd0e
+  SecurityGroupId:
+    Type: String
+    Default: sg-0098c4b70053ddd0e
 
 Resources:
   ECSCluster:
@@ -58,7 +64,7 @@ Resources:
         InstanceType: !Ref InstanceType
         IamInstanceProfile:
           Arn: !GetAtt ECSInstanceProfile.Arn
-        ImageId: !Ref AWS::SSM::Parameter::Value<AWS::EC2::Image::Id> /aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id
+        ImageId: !Sub "{{resolve:ssm:/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id}}"
         SecurityGroupIds:
           - !Ref SecurityGroupId
         UserData:

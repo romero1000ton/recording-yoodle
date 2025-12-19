@@ -19,4 +19,4 @@ COPY /recording /recording
 WORKDIR /recording
 RUN chmod +x /recording/run.sh
 
-ENTRYPOINT ["/recording/run.sh"]
+ENTRYPOINT ["/recording/run.sh"
