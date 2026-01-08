@@ -1,28 +1,34 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: ECS EC2 Cluster for recorder-bot (Chrome + Xvfb)
+Description: ECS Cluster to recorder-bot
 
 Parameters:
+  EcsAmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id
   ClusterName:
     Type: String
     Default: recorder-bot-cluster
-
   InstanceType:
     Type: String
     Default: t3.xlarge
-
   DesiredCapacity:
     Type: Number
     Default: 1
-
   MaxCapacity:
     Type: Number
     Default: 2
-
-  Subnet1: subnet-0ace92c9941c253d6
-
-  Subnet2: subnet-0c6166a4e138342bf
-
-  SecurityGroupId: sg-0098c4b70053ddd0e
+  Subnet1:
+    Type: String
+    Default: subnet-0ace92c9941c253d6
+  Subnet2:
+    Type: String
+    Default: subnet-0c6166a4e138342bf
+  SecurityGroupId:
+    Type: String
+    Default: sg-0098c4b70053ddd0e
+  ImageUri:
+    Type: String
+    Default: 637423208465.dkr.ecr.us-east-1.amazonaws.com/recording-yoodle:latest
 
 Resources:
   ECSCluster:
@@ -43,12 +49,62 @@ Resources:
       ManagedPolicyArns:
         - arn:aws:iam::aws:policy/service-role/AmazonEC2ContainerServiceforEC2Role
         - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - arn:aws:iam::aws:policy/CloudWatchLogsFullAccess
 
   ECSInstanceProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
       Roles:
         - !Ref ECSInstanceRole
+
+  ECSTaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+        - arn:aws:iam::aws:policy/CloudWatchLogsFullAccess
+
+  RecorderTaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: recorder-bot-task
+      RequiresCompatibilities:
+        - EC2
+      NetworkMode: bridge
+      ExecutionRoleArn: !GetAtt ECSTaskExecutionRole.Arn
+      ContainerDefinitions:
+        - Name: recorder-bot-container
+          Image: !Ref ImageUri
+          Cpu: 2048
+          Memory: 4096
+          Privileged: true
+          Essential: true
+          LinuxParameters:
+            SharedMemorySize: 2048
+          Environment:
+            - Name: DISPLAY
+              Value: ":99"
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref RecorderLogGroup
+              awslogs-region: !Ref "AWS::Region"
+              awslogs-stream-prefix: ecs
+              awslogs-create-group: "true"
+
+  RecorderLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Delete
+    Properties:
+      LogGroupName: /ecs/recorder-bot-logs
+      RetentionInDays: 7
 
   ECSLaunchTemplate:
     Type: AWS::EC2::LaunchTemplate
@@ -58,15 +114,17 @@ Resources:
         InstanceType: !Ref InstanceType
         IamInstanceProfile:
           Arn: !GetAtt ECSInstanceProfile.Arn
-        ImageId: !Ref AWS::SSM::Parameter::Value<AWS::EC2::Image::Id> /aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id
+        ImageId: !Ref EcsAmiId
         SecurityGroupIds:
           - !Ref SecurityGroupId
         UserData:
           Fn::Base64: !Sub |
             #!/bin/bash
-            echo ECS_CLUSTER=${ClusterName} >> /etc/ecs/ecs.config
-            systemctl enable --now ecs
-
+            cat <<EOF > /etc/ecs/ecs.config
+            ECS_CLUSTER=${ClusterName}
+            ECS_AVAILABLE_LOGGING_DRIVERS=["json-file","awslogs"]
+            ECS_ENABLE_TASK_IAM_ROLE=true
+            EOF
   ECSAutoScalingGroup:
     Type: AWS::AutoScaling::AutoScalingGroup
     Properties:
@@ -83,7 +141,5 @@ Resources:
 Outputs:
   ClusterName:
     Value: !Ref ECSCluster
-  ASGName:
-    Value: !Ref ECSAutoScalingGroup
-  LaunchTemplateName:
-    Value: !Ref ECSLaunchTemplate
+  TaskDefinitionArn:
+    Value: !Ref RecorderTaskDefinition

@@ -2,13 +2,14 @@
   "family": "recorder-bot-task",
   "requiresCompatibilities": ["EC2"],
   "networkMode": "awsvpc",
-  "cpu": "2048",
-  "memory": "4096",
   "containerDefinitions": [
     {
       "name": "recorder-bot-container",
       "image": "637423208465.dkr.ecr.us-east-1.amazonaws.com/recording-yoodle:latest",
+      "privileged": true,
       "essential": true,
+      "cpu": 1024,
+      "memory": "2048"
       "linuxParameters": {
         "sharedMemorySize": 2048
       },

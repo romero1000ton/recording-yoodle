@@ -1,63 +1,55 @@
-const puppeteer = require('puppeteer');
+const { chromium } = require('playwright');
 
 (async () => {
-  const browser = await puppeteer.launch({
+  const url = process.env.MEETING_URL;
+
+  const browser = await chromium.launch({
     headless: false,
+    executablePath: '/usr/bin/google-chrome',
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
-      '--autoplay-policy=no-user-gesture-required',
+      '--display=:99',
+      '--window-size=1280,720',
       '--use-fake-ui-for-media-stream',
       '--use-fake-device-for-media-stream',
-      '--ignore-gpu-blocklist',
-      '--enable-gpu',
-      '--use-gl=egl'
+      '--allow-http-screen-capture',
+      '--auto-select-desktop-capture-source=Entire screen',
+      '--autoplay-policy=no-user-gesture-required',
+      '--disable-dev-shm-usage',
+      '--disable-gpu',
+      '--enable-features=WebRTCPipeWireCapturer',
+      '--mute-audio'
     ]
   });
 
-  const page = await browser.newPage();
-  const context = browser.defaultBrowserContext();
-  await context.overridePermissions(process.env.MEETING_URL, ['microphone', 'camera']);
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 720 },
+    permissions: ['microphone', 'camera']
+  });
 
-  await page.goto(process.env.MEETING_URL, {waitUntil: 'networkidle2'});
-  console.log("Web page loaded, recording started...");
+  const origin = new URL(url).origin;
+  await context.grantPermissions(['microphone', 'camera'], { origin });
 
-  async function sendStopCommand() {
-    console.log("Ejecutando comando stop en la página...");
-    try {
-      await page.evaluate(() => {
-        window.socialVideo.tabMessageService.sendTabMessage("stop-recording", {});
-      });
-    } catch (err) {
-      console.error("Error ejecutando comando stop:", err);
-    }
-  }
+  const page = await context.newPage();
 
-  page.on('console', async msg => {
-    const text = msg.text();
-
-    if (text.includes("STOP_RECORDING_MRB")) {
-      //await sendStopCommand();
-
-      const hasButton = await page.evaluate(() => {
-        return !!document.querySelector('.sv-stop-button');
-      });
-
-      console.log('¿Existe .sv-stop-button en el DOM?', hasButton);
-      console.log("Stopping....");
-      await page.click('.sv-stop-button');
+  page.on('console', msg => {
+    if (msg.text().includes("MRB")) {
+      console.log(`[BROWSER LOG]: ${msg.text()}`);
     }
   });
 
-  const shutdown = async (signal, resolve) => {
-    console.log(`Recibida señal ${signal}, enviando stop...`);
-    //await sendStopCommand();
-    //await browser.close();
-    //resolve();
-  };
+  console.log("Navegando a:", url);
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
 
-  await new Promise(resolve => {
-    process.on('SIGINT', () => shutdown('SIGINT', resolve));
-    process.on('SIGTERM', () => shutdown('SIGTERM', resolve));
+  await page.waitForTimeout(60000);
+
+  await page.mouse.click(640, 360);
+  console.log("Gesto de usuario simulado.");
+
+  process.on('SIGTERM', async () => {
+    console.log("Cerrando grabador...");
+    await browser.close();
+    process.exit();
   });
 })();
