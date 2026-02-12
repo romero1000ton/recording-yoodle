@@ -9,7 +9,7 @@
       "privileged": true,
       "essential": true,
       "cpu": 1024,
-      "memory": "2048"
+      "memory": "2048",
       "linuxParameters": {
         "sharedMemorySize": 2048
       },
